@@ -101,6 +101,7 @@ const _fetch=window.fetch.bind(window);
 let _wasmPromise=null;
 function loadWasm(){if(!_wasmPromise)_wasmPromise=Promise.all([_fetch('index.wasm.part-aa').then(r=>r.arrayBuffer()),_fetch('index.wasm.part-ab').then(r=>r.arrayBuffer())]).then(([b1,b2])=>{const buf=new Uint8Array(b1.byteLength+b2.byteLength);buf.set(new Uint8Array(b1),0);buf.set(new Uint8Array(b2),b1.byteLength);return buf;});return _wasmPromise;}
 window.fetch=async function(url,...a){const u=String(url&&url.url?url.url:url);if(u.includes('index.wasm')&&!u.includes('.part')){const buf=await loadWasm();return new Response(buf,{status:200,headers:{'Content-Type':'application/wasm'}});}return _fetch(url,...a);};
+
 const OrigXHR=window.XMLHttpRequest;
 window.XMLHttpRequest=function(){
   const xhr=new OrigXHR();
@@ -128,7 +129,7 @@ window.XMLHttpRequest=function(){
 </script>
 <script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":28144,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40752,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 

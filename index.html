@@ -96,56 +96,40 @@ body {
 		</div>
 
 		<script>
-// Pulau Sunyi: index.wasm dipecah 2 part (batas upload GitHub 25MB), digabung di browser.
 (function(){
-  let wasmPromise=null;
-  function loadWasm(){
-    if(!wasmPromise){
-      wasmPromise=Promise.all(['index.wasm.part-aa','index.wasm.part-ab'].map(u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.arrayBuffer();})))
-        .then(parts=>{const total=parts.reduce((a,b)=>a+b.byteLength,0);const out=new Uint8Array(total);let o=0;for(const part of parts){out.set(new Uint8Array(part),o);o+=part.byteLength;}return out.buffer;});
-    }
-    return wasmPromise;
-  }
-  const origFetch=window.fetch.bind(window);
-  window.fetch=function(input,init){
-    const url=typeof input==='string'?input:(input&&input.url)||'';
-    if(url.indexOf('index.wasm')!==-1 && url.indexOf('part-')===-1){
-      return loadWasm().then(buf=>new Response(buf,{status:200,headers:{'Content-Type':'application/wasm','Content-Length':String(buf.byteLength)}}));
-    }
-    return origFetch(input,init);
-  };
-  const OrigXHR=window.XMLHttpRequest;
-  function PatchedXHR(){
-    const xhr=new OrigXHR();
-    const origOpen=xhr.open.bind(xhr);
-    let isWasm=false;
-    xhr.open=function(method,url){
-      isWasm=String(url).indexOf('index.wasm')!==-1 && String(url).indexOf('part-')===-1;
-      return origOpen.apply(null,arguments);
-    };
-    const origSend=xhr.send.bind(xhr);
-    xhr.send=function(){
-      if(!isWasm){return origSend.apply(null,arguments);}
+const _fetch=window.fetch.bind(window);
+let _wasmPromise=null;
+function loadWasm(){if(!_wasmPromise)_wasmPromise=Promise.all([_fetch('index.wasm.part-aa').then(r=>r.arrayBuffer()),_fetch('index.wasm.part-ab').then(r=>r.arrayBuffer())]).then(([b1,b2])=>{const buf=new Uint8Array(b1.byteLength+b2.byteLength);buf.set(new Uint8Array(b1),0);buf.set(new Uint8Array(b2),b1.byteLength);return buf;});return _wasmPromise;}
+window.fetch=async function(url,...a){const u=String(url&&url.url?url.url:url);if(u.includes('index.wasm')&&!u.includes('.part')){const buf=await loadWasm();return new Response(buf,{status:200,headers:{'Content-Type':'application/wasm'}});}return _fetch(url,...a);};
+const OrigXHR=window.XMLHttpRequest;
+window.XMLHttpRequest=function(){
+  const xhr=new OrigXHR();
+  const origOpen=xhr.open.bind(xhr);
+  let url='';
+  xhr.open=function(m,u,...rest){url=String(u);return origOpen(m,u,...rest);};
+  const origSend=xhr.send.bind(xhr);
+  xhr.send=function(body){
+    if(url.includes('index.wasm')&&!url.includes('.part')){
       loadWasm().then(buf=>{
-        Object.defineProperty(xhr,'readyState',{value:4,configurable:true});
-        Object.defineProperty(xhr,'status',{value:200,configurable:true});
-        Object.defineProperty(xhr,'response',{value:buf,configurable:true});
-        Object.defineProperty(xhr,'responseText',{value:'',configurable:true});
+        Object.defineProperty(xhr,'response',{value:buf.buffer});
+        Object.defineProperty(xhr,'status',{value:200});
+        Object.defineProperty(xhr,'readyState',{value:4});
+        if(xhr.onprogress)xhr.onprogress({loaded:buf.byteLength,total:buf.byteLength,lengthComputable:true});
         if(xhr.onreadystatechange)xhr.onreadystatechange();
         if(xhr.onload)xhr.onload();
-        xhr.dispatchEvent(new Event('load'));
-        xhr.dispatchEvent(new Event('loadend'));
-      }).catch(err=>{if(xhr.onerror)xhr.onerror(err);});
-    };
-    return xhr;
-  }
-  PatchedXHR.prototype=OrigXHR.prototype;
-  window.XMLHttpRequest=PatchedXHR;
+      }).catch(e=>{if(xhr.onerror)xhr.onerror(e);});
+      return;
+    }
+    return origSend(body);
+  };
+  return xhr;
+};
 })();
 </script>
-<script src="index.js"></script>
+
+		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":331280,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":338400,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 

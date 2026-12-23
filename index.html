@@ -4,57 +4,6 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>Pulau Sunyi 3D: Amukan Paus Zombie</title>
-		<script>
-// Pulau Sunyi: index.wasm dipecah 2 part (batas upload GitHub 25MB), gabung di browser.
-(function(){
-  var parts=null;
-  function loadParts(){
-    if(!parts){
-      parts=Promise.all(["index.wasm.part-aa","index.wasm.part-ab"].map(function(u){
-        return fetch(u).then(function(r){return r.arrayBuffer();});
-      })).then(function(bufs){
-        var total=bufs[0].byteLength+bufs[1].byteLength;
-        var out=new Uint8Array(total);
-        out.set(new Uint8Array(bufs[0]),0);
-        out.set(new Uint8Array(bufs[1]),bufs[0].byteLength);
-        return out.buffer;
-      });
-    }
-    return parts;
-  }
-  function isWasm(u){ return typeof u==="string" && u.indexOf("index.wasm")!==-1 && u.indexOf("part-")===-1; }
-  var origFetch=window.fetch;
-  window.fetch=function(input,init){
-    var url=(typeof input==="string")?input:(input&&input.url);
-    if(isWasm(url)){
-      return loadParts().then(function(buf){
-        return new Response(buf,{status:200,headers:{"Content-Type":"application/wasm"}});
-      });
-    }
-    return origFetch.apply(this,arguments);
-  };
-  var origOpen=XMLHttpRequest.prototype.open;
-  var origSend=XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open=function(method,url){
-    this._psUrl=url;
-    return origOpen.apply(this,arguments);
-  };
-  XMLHttpRequest.prototype.send=function(){
-    if(isWasm(this._psUrl)){
-      var xhr=this;
-      loadParts().then(function(buf){
-        Object.defineProperty(xhr,"readyState",{value:4});
-        Object.defineProperty(xhr,"status",{value:200});
-        Object.defineProperty(xhr,"response",{value:buf});
-        if(xhr.onreadystatechange) xhr.onreadystatechange();
-        if(xhr.onload) xhr.onload();
-      });
-      return;
-    }
-    return origSend.apply(this,arguments);
-  };
-})();
-</script>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -130,7 +79,54 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	</head>
+	<script>
+(function(){
+  var parts=['index.wasm.part-aa','index.wasm.part-ab'];
+  var cache=null;
+  function loadWasm(){
+    if(cache) return cache;
+    cache=Promise.all(parts.map(function(p){return fetch(p).then(function(r){return r.arrayBuffer();});}))
+      .then(function(bufs){
+        var total=bufs.reduce(function(a,b){return a+b.byteLength;},0);
+        var out=new Uint8Array(total); var off=0;
+        bufs.forEach(function(b){out.set(new Uint8Array(b),off);off+=b.byteLength;});
+        return out.buffer;
+      });
+    return cache;
+  }
+  var origFetch=window.fetch;
+  window.fetch=function(url,opts){
+    var u=(typeof url==='string')?url:(url&&url.url)||'';
+    if(u.indexOf('index.wasm')!==-1 && u.indexOf('.part-')===-1){
+      return loadWasm().then(function(buf){
+        return new Response(buf,{status:200,headers:{'Content-Type':'application/wasm'}});
+      });
+    }
+    return origFetch.apply(this,arguments);
+  };
+  var origOpen=XMLHttpRequest.prototype.open;
+  var origSend=XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open=function(method,url){ this._psUrl=url; return origOpen.apply(this,arguments); };
+  XMLHttpRequest.prototype.send=function(body){
+    var xhr=this;
+    if(xhr._psUrl && String(xhr._psUrl).indexOf('index.wasm')!==-1 && String(xhr._psUrl).indexOf('.part-')===-1){
+      loadWasm().then(function(buf){
+        Object.defineProperty(xhr,'readyState',{get:function(){return 4;}});
+        Object.defineProperty(xhr,'status',{get:function(){return 200;}});
+        Object.defineProperty(xhr,'response',{get:function(){return buf;}});
+        Object.defineProperty(xhr,'responseText',{get:function(){return '';}});
+        if(xhr.onreadystatechange) xhr.onreadystatechange();
+        if(xhr.onload) xhr.onload();
+        xhr.dispatchEvent(new Event('load'));
+        xhr.dispatchEvent(new Event('loadend'));
+      });
+      return;
+    }
+    return origSend.apply(this,arguments);
+  };
+})();
+</script>
+</head>
 	<body>
 		<canvas id="canvas">
 			Your browser does not support the canvas tag.
@@ -148,7 +144,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4306176,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4327072,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
